@@ -1,4 +1,6 @@
 defmodule MyDefinition do
+  import HeexHelpers
+
   @type result :: String.t()
 
   defstruct [:field, another_field: nil]
@@ -17,6 +19,18 @@ defmodule MyDefinition do
   def greet(name) do
     "Hello, #{name}!"
   end
+
+  @spec button(map()) :: binary()
+  def button(assigns) do
+    ~H"""
+    <button>
+      #{render_slot(assigns.inner_block)}
+    </button>
+    """
+  end
+
+  defp render_slot(slot) when is_binary(slot), do: slot
+  defp render_slot(_), do: ""
 
   defmacro print_hello do
     quote do

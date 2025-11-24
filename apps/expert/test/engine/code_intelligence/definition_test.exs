@@ -308,6 +308,34 @@ defmodule Expert.Engine.CodeIntelligence.DefinitionTest do
     end
   end
 
+  describe "definition/2 when calling aliases inside HEEx templates" do
+    setup [:with_referenced_file]
+
+    test "find the definition of an aliased function inside HEEx", %{
+      project: project,
+      uri: referenced_uri
+    } do
+      subject_module =
+        ~q[
+        defmodule UsesHeex do
+          import HeexHelpers
+          alias MyDefinition
+
+          def render(assigns) do
+            ~H"""
+            <MyDefinition.butt|on>Click here</MyDefinition.button>
+            """
+          end
+        end
+      ]
+
+      assert {:ok, ^referenced_uri, definition_line} =
+               definition(project, subject_module, referenced_uri)
+
+      assert definition_line == ~S[  def «button»(assigns) do]
+    end
+  end
+
   describe "definition/2 when making local call" do
     test "find multiple locations when the module is defined in multiple places", %{
       project: project,
