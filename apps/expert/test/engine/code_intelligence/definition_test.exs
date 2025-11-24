@@ -248,6 +248,94 @@ defmodule Expert.Engine.CodeIntelligence.DefinitionTest do
     end
   end
 
+  describe "definition/2 when making remote call to external library function" do
+    test "find the definition of a function from an external library", %{
+      project: project,
+      subject_uri: subject_uri
+    } do
+      subject_module = ~q[
+         defmodule UsesExternalLibrary do
+           def encode_data() do
+             Jason.enco|de!(%{key: "value"})
+           end
+         end
+       ]
+
+      {:ok, uri, definition_line} = definition(project, subject_module, subject_uri)
+
+      assert uri =~ "jason"
+      assert definition_line =~ ~S[«encode!»]
+    end
+
+    test "find the definition of a function from an external library using alias", %{
+      project: project,
+      subject_uri: subject_uri
+    } do
+      subject_module = ~q[
+         defmodule UsesExternalLibrary do
+           alias Jason
+
+           def encode_data() do
+             Jason.enco|de!(%{key: "value"})
+           end
+         end
+       ]
+
+      {:ok, uri, definition_line} = definition(project, subject_module, subject_uri)
+
+      assert uri =~ "jason"
+      assert definition_line =~ ~S[«encode!»]
+    end
+
+    test "find the definition of a function from an external library using import", %{
+      project: project,
+      subject_uri: subject_uri
+    } do
+      subject_module = ~q[
+        defmodule UsesExternalLibrary do
+          import Jason
+
+          def encode_data() do
+            enco|de!(%{key: "value"})
+          end
+        end
+      ]
+
+      {:ok, uri, definition_line} = definition(project, subject_module, subject_uri)
+
+      assert uri =~ "jason"
+      assert definition_line =~ ~S[«encode!»]
+    end
+  end
+
+  describe "definition/2 when calling aliases inside HEEx templates" do
+    setup [:with_referenced_file]
+
+    test "find the definition of an aliased function inside HEEx", %{
+      project: project,
+      uri: referenced_uri
+    } do
+      subject_module =
+        ~q[
+        defmodule UsesHeex do
+          import HeexHelpers
+          alias MyDefinition
+
+          def render(assigns) do
+            ~H"""
+            <MyDefinition.butt|on>Click here</MyDefinition.button>
+            """
+          end
+        end
+      ]
+
+      assert {:ok, ^referenced_uri, definition_line} =
+               definition(project, subject_module, referenced_uri)
+
+      assert definition_line == ~S[  def «button»(assigns) do]
+    end
+  end
+
   describe "definition/2 when making local call" do
     test "find multiple locations when the module is defined in multiple places", %{
       project: project,
